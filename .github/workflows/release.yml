@@ -34,10 +34,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Prepare the Android toolchain
-        run: |
-          scripts/verify-wrapper.sh
-          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006'
+      - run: scripts/verify-wrapper.sh
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006'
       - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
           version: 2026.10.11
