@@ -34,7 +34,7 @@ fun phoneSpeech(
     language: String? = null,
     onLanguageIssue: ((LanguageIssue) -> Unit)? = null,
 ): Speech? =
-    if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+    if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
         PhoneSpeech(context, language, onLanguageIssue)
     } else {
         null
@@ -51,6 +51,7 @@ internal fun installedLanguage(
     }
 
 /** PhoneMic keeps the microphone. This hears the same samples through a pipe. */
+@android.annotation.TargetApi(33)
 private class PhoneSpeech(
     private val context: Context,
     private val language: String?,

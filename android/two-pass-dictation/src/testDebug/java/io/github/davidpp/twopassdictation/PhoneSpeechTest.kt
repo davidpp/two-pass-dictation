@@ -102,6 +102,14 @@ class PhoneSpeechTest {
         check(heard == listOf("failed"))
     }
 
+    @Test
+    @Config(sdk = [31, 32])
+    fun android12CannotSupplyPipedAudio() {
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        check(phoneSpeech(RuntimeEnvironment.getApplication()) == null)
+        check(ShadowSpeechRecognizer.getLatestSpeechRecognizer() == null)
+    }
+
     @Test fun onlyTheOnDeviceRecognizerIsUsed() {
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false)
         check(phoneSpeech(RuntimeEnvironment.getApplication()) == null)

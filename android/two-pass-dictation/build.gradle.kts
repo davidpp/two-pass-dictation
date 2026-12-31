@@ -16,7 +16,7 @@ android {
     ndkVersion = ndkRelease
 
     defaultConfig {
-        minSdk = 33
+        minSdk = 31
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -37,7 +37,7 @@ val ndk = androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/$ndkRel
 val androidRust =
     tasks.register<Exec>("androidRust") {
         val host = if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64"
-        val linker = ndk.get().file("toolchains/llvm/prebuilt/$host/bin/aarch64-linux-android33-clang")
+        val linker = ndk.get().file("toolchains/llvm/prebuilt/$host/bin/aarch64-linux-android31-clang")
         workingDir("../native")
         environment("CARGO_TARGET_DIR", cargoTarget)
         environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", linker.asFile)
@@ -69,6 +69,9 @@ val hostRust =
     }
 
 tasks.withType<Test>().configureEach {
+    // NativeTest and Robolectric use different classloaders. A JVM cannot load
+    // the same JNI library into both; exercise the real library in each.
+    forkEvery = 1
     dependsOn(hostRust)
     inputs.files(cargoTarget.resolve("debug").resolve(System.mapLibraryName("two_pass_dictation_jni")))
     systemProperty("java.library.path", cargoTarget.resolve("debug"))

@@ -1,14 +1,14 @@
 # Two-Pass Dictation for Android
 
-`:two-pass-dictation` targets Android 13+ (API 33), **arm64-v8a**. It contains the Rust
+`:two-pass-dictation` targets Android 12+ (API 31), **arm64-v8a**. It contains the Rust
 transcript and PCM worker via JNI, plus Kotlin adapters for Android's on-device
 recognizer and microphone. It includes no model, network client or storage
 service. You can use just the transcript API without microphone permission.
 
 ## Use the prebuilt AAR
 
-[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.1.0/two-pass-dictation-0.1.0-android.zip) and
-[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.1.0/SECURITY.md#verify-a-release).
+[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.2.0/two-pass-dictation-0.2.0-android.zip) and
+[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.2.0/SECURITY.md#verify-a-release).
 No Git checkout, Rust toolchain, NDK, speech runtime or model download
 is needed. The AAR already contains the compiled arm64 Rust code.
 
@@ -18,7 +18,7 @@ Keep the notices with your distribution. In the module's `build.gradle.kts`:
 ```kotlin
 android {
     defaultConfig {
-        minSdk = 33
+        minSdk = 31
         ndk.abiFilters.add("arm64-v8a")
     }
 }
@@ -33,7 +33,7 @@ the devices this release supports; it doesn't compile native code. Use Kotlin
 2.2.10 or a compatible newer version. A local AAR has no dependency metadata:
 your app supplies the Kotlin standard library.
 
-Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.1.0/android/consumer).
+Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.2.0/android/consumer).
 It uses a synthetic decoder, no permissions and no other project module. In
 the repository, copy the AAR to `consumer/libs/` and run
 `./gradlew -p consumer assembleDebug` from `android/`. Launch the resulting
@@ -95,12 +95,62 @@ Missing/unsupported languages and language mismatch can be reported as
 that languages differ. A fallback shows only the refinement. Supply
 `Preview.Words` again to retry alignment before finalization.
 
+## Run a live session
+
+Use `LiveSpeech` to keep the preview, decoder and completion policy together.
+It does not open the microphone or save, transmit or submit anything. Each
+take is independent. The preview and decoder are both optional. The supplied
+`phoneSpeech` adapter needs Android 13+ for piped input; on Android 12 you
+can still capture, use a decoder, or provide your own `Speech`.
+
+```kotlin
+import android.content.Context
+import io.github.davidpp.twopassdictation.DecoderSession
+import io.github.davidpp.twopassdictation.LiveSpeech
+import io.github.davidpp.twopassdictation.LiveUpdate
+import io.github.davidpp.twopassdictation.phoneSpeech
+
+fun listen(
+    context: Context,
+    languageTag: String,
+    decoder: DecoderSession?,
+    render: (LiveUpdate) -> Unit,
+): LiveSpeech = LiveSpeech(
+    preview = { report -> phoneSpeech(context, languageTag, report) },
+    decoder = decoder,
+).also { it.start(render) }
+```
+
+1. Start on main. Implement `DecoderSession { consume -> … }` by opening
+   your model, calling `consume { samples -> … }` once with a synchronous
+   decoder and closing the model in a `finally` block. This runs on the
+   library's serial inference worker; it never holds the microphone.
+2. On a separate capture worker pass `live::write` as the `heard` callback
+   to `mic.record` or `mic.recordTo` (see below). It copies the valid samples.
+   A stalled recognizer does not stop capture. Only the host stops the mic.
+3. After successful capture call `live.finish()` on main. On cancellation or
+   failed capture close the mic and call `live.close()` on main instead.
+   Cancellation discards queued work, not a decode already in progress.
+4. Replace the display with each `update.revision` on main. The outcome is
+   `Pending` until a terminal `Refined`, `Preview` or `Failed`. A successful
+   refinement wins even if blank. Only an issue-free preview final after
+   capture can substitute for a missing, failed or timed-out decoder.
+   A terminal failure is **not** a successful empty transcript. The finish
+   deadline defaults to 15 seconds and never limits speaking time.
+   `available` tells you if a complete result is still possible;
+   `refinementFailed` distinguishes a missing or broken decoder from a
+   deliberately disabled second pass.
+
+For a model-free example with synthetic frames, see the [standalone consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.2.0/android/consumer).
+Use the lower-level APIs below for independent passes, replay or custom
+worker scheduling.
+
 ## Capture and decode
 
 - Declare `android.permission.RECORD_AUDIO` in the app manifest and request it
   at runtime before capture. Keep capture user-initiated and in the foreground.
 - On the main thread, `phoneSpeech(context, language)` returns a one-take
-  `Speech?`. Null means no on-device service. Call `start` once and handle
+  `Speech?`. Null means Android <13 or no on-device service. Call `start` once and handle
   cumulative `Heard.Partial`, `Heard.Final` and `Heard.Failed` on main.
   Preview finality does not finalize the refined take. The optional language
   callback can report mismatch and recovery on API 34+. No remote recognizer

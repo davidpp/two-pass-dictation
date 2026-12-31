@@ -2,6 +2,12 @@
 
 Notable changes are listed here. During 0.x, incompatible API changes may be made in minor releases.
 
+## 0.2.0 — 2026-12-31
+
+- Android: `LiveSpeech` joins a pluggable preview and a pluggable decoder into one stream of revisions, with per-take cancellation, bounded finalization and explicit result provenance. The host still owns capture, retention and submission.
+- Android: arm64 library and standalone consumer now support Android 12 (API 31). The optional system preview still needs Android 13+. The example app and optional Nano module still target API 33+.
+- Hardened tests for early preview termination, language recovery, missing runtimes, decoder failure, Unicode highlights, timeout and cancellation. The minified standalone consumer now exercises a complete synthetic session.
+
 ## 0.1.0 — 2026-12-31
 
 Initial public release.

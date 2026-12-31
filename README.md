@@ -30,7 +30,7 @@ If the preview disappears or the two passes disagree too much, display the refin
 
 ## Using Kotlin on Android?
 
-[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.1.0/two-pass-dictation-0.1.0-android.zip) for Android 13+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
+[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.2.0/two-pass-dictation-0.2.0-android.zip) for Android 12+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
 
 ```kotlin
 dependencies {
@@ -38,7 +38,7 @@ dependencies {
 }
 ```
 
-[Reconcile text](android/README.md#reconcile-text) without permissions, plug a Kotlin decoder into `Pass`, or opt into microphone capture and recovery. See the [standalone Kotlin app](android/consumer/) for a synthetic, model-free example.
+[Reconcile text](android/README.md#reconcile-text) without permissions, use [LiveSpeech](android/README.md#run-a-live-session) for one evolving transcript, or use the individual capture, decoder and recovery APIs. Android’s optional piped preview requires Android 13+. See the [standalone Kotlin app](android/consumer/) for a synthetic, model-free example.
 
 ## Try it in Rust
 
@@ -55,7 +55,7 @@ To use the library in your own project:
 
 ```toml
 [dependencies]
-two-pass-dictation = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.1.0" }
+two-pass-dictation = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.2.0" }
 ```
 
 ```rust
@@ -85,7 +85,7 @@ See [the runnable example](examples/dictation.rs) for audio scheduling and fallb
 | --- | --- | --- |
 | [Rust `Transcript`](src/combined.rs) | Alignment, correction ranges and fallback reasons | Two cumulative text snapshots |
 | [Rust `Dictation`](src/lib.rs) | Bounded audio windows, pause detection and cumulative refinements | PCM16 mono at 16 kHz and a decoder closure |
-| [Android library](android/README.md) | Kotlin/JNI bridge, on-device preview, microphone, inference queue, optional recoverable recordings, replay and WAV export | An Android 13+ arm64 host, permissions, retention policy and your preferred decoder |
+| [Android library](android/README.md) | Kotlin/JNI bridge, live sessions, on-device preview, microphone, inference queue, optional recoverable recordings, replay and WAV export | An Android 12+ arm64 host, permissions, retention policy and your preferred decoder |
 | [Desktop example](docs/desktop.md) | Pipe PCM into a decoder executable on Linux, macOS or Windows | A decoder and a file or microphone source |
 | [Browser playground](web/) | Interactive text reconciliation through WebAssembly | A modern browser |
 | [Optional Nano example](docs/nano.md) | Android adapter for Cohere Transcribe 2 Nano via sherpa-onnx | Separate runtime and [compact or upstream weights](docs/nano.md#choose-a-model-profile) |
