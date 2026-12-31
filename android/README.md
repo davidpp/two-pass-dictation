@@ -1,0 +1,127 @@
+# Two-Pass Dictation for Android
+
+`:two-pass-dictation` targets Android 13+ (API 33), **arm64-v8a**. It contains the Rust
+transcript and PCM worker via JNI, plus Kotlin adapters for Android's on-device
+recognizer and microphone. It includes no model, network client or storage
+service. You can use just the transcript API without microphone permission.
+
+## Build and consume
+
+From this directory, on macOS or x86-64 Linux with Java 17, Android SDK 36,
+NDK 27.1.12297006, Rust 1.88+ and the `aarch64-linux-android` target installed:
+
+```sh
+./gradlew :two-pass-dictation:assembleRelease
+```
+
+Set `JAVA_HOME` and `ANDROID_HOME` for your installation. Gradle runs Cargo
+automatically. The result is `two-pass-dictation/build/outputs/aar/two-pass-dictation-release.aar`,
+including `libtwo_pass_dictation_jni.so` with 16 KiB segment alignment and scoped R8
+consumer rules. No separate native library load is needed.
+
+Within this build use `implementation(project(":two-pass-dictation"))`. For a separate
+Kotlin Android app, copy the AAR to the app module's `libs/` directory and add
+`implementation(files("libs/two-pass-dictation-release.aar"))`. Use Kotlin 2.2.10 or a
+compatible newer version, and package only the supported ABI. A local AAR
+doesn't provide dependency metadata: the app supplies the Kotlin standard
+library. The optional `:nano` module requires `-PwithNano=true`; it is not
+needed by `:two-pass-dictation`.
+
+## Reconcile text
+
+Give each take a new `Transcript`. Submit both **cumulative** snapshots in
+order, whenever either changes. Use a single ordered executor for updates if
+the two engines run on different threads.
+
+```kotlin
+import io.github.davidpp.twopassdictation.Preview
+import io.github.davidpp.twopassdictation.Transcript
+
+val take = Transcript()
+val fast = Preview.Words("🚀 café open on moon")
+val first = take.update(fast, "", finished = false)
+val next = take.update(fast, "🚀 café opens", finished = false)
+check(next.text == "🚀 café opens on moon")
+check(next.text.substring(next.corrected.single()) == "opens")
+val last = take.update(fast, "🚀 café opens.", finished = true)
+check(last.text == "🚀 café opens.")
+```
+
+Replace the whole display each time. Corrections are best-effort Kotlin
+`IntRange` values in the **new** text, measured in UTF-16 code units. For an
+API taking an exclusive end, use `range.last + 1`. No native handle needs
+closing. The first finished update freezes the revision, including highlights
+and issue. The trimmed refinement wins even if shorter or intentionally empty.
+If refinement fails or is disabled, only use a trusted `Heard.Final` as the
+final refinement. Without either result, keep partial text marked incomplete
+and end the session without a finished update.
+
+If a preview is absent or untrustworthy, pass
+`Preview.Unavailable(PreviewIssue.Unavailable)` or a more specific reason.
+Missing/unsupported languages and language mismatch can be reported as
+`MissingLanguage`, `UnsupportedLanguage` and `LanguageMismatch`.
+`NoAlignment` means the two texts don't match well enough to splice, not
+that languages differ. A fallback shows only the refinement. Supply
+`Preview.Words` again to retry alignment before finalization.
+
+## Capture and decode
+
+- Declare `android.permission.RECORD_AUDIO` in the app manifest and request it
+  at runtime before capture. Keep capture user-initiated and in the foreground.
+- On the main thread, `phoneSpeech(context, language)` returns a one-take
+  `Speech?`. Null means no on-device service. Call `start` once and handle
+  cumulative `Heard.Partial`, `Heard.Final` and `Heard.Failed` on main.
+  Preview finality does not finalize the refined take. The optional language
+  callback can report mismatch and recovery on API 34+. No remote recognizer
+  fallback is selected. Device services vary in language support and whether
+  they honor piped audio. A service that ends before `finish()`, ends a
+  segmented session with an unsettled partial, or does not respond within
+  15 seconds after `finish()` fails the preview without stopping capture.
+- Create one `Pass(decode, revision)` for a synchronous decoder. Call
+  `pass.run()` once on a dedicated inference worker. The decoder receives
+  the whole current window of 16 kHz mono PCM16 (up to 18 seconds), and
+  returns text for that window. The revision callback receives cumulative
+  refined text and a final flag on that same worker. Catch decoder, callback
+  and queue-overflow failures around `run()`, not in the microphone loop.
+- On a **different** worker, use `PhoneMic(context).record(ready, level, heard)`.
+  Pass each reused frame and valid sample count to `speech?.write(frame, count)`
+  and `pass.feed(frame, count)` inside `heard`. Both copy without waiting for
+  recognition. Keep callbacks short. If a frame or level observer throws
+  an exception (other than interruption), it is detached; handle observer errors
+  yourself to report them or keep other listeners in that callback active.
+  Storage or startup failures abort capture.
+  Keep the mic instance to call `stop()` from the UI. Close the returned
+  `AudioClip` after use; `writeTo` exports raw little-endian PCM16.
+- After successful capture, call `speech?.finish()` on main and `pass.finish()`
+  to drain. Wait for the inference worker before releasing its decoder.
+  On cancellation or capture failure, close the mic, preview (on main) and
+  pass. Closing the pass wakes the worker and any blocked replay producer;
+  it can't interrupt an already running decoder or callback. Ignore stale
+  callbacks from a cancelled take. Never treat a partial as a successful final.
+
+Disk storage is optional. Use a dedicated app-private directory such as
+`File(context.noBackupFilesDir, "takes")` for `Recordings`. Wrap the writer
+from `begin("en")` in `use` and pass it to `mic.recordTo(writer, level, heard)`.
+This saves raw **unencrypted** PCM, including unfinished takes. The app owns
+consent, retention and deletion (also on cancel). After `stop()`, wait for capture and writer close before listing or deleting.
+Between takes, `saved()`
+lists recordings with `replay`, `writeWav` and `delete`. To decode one, run a
+new pass and call `pass.replay(recording)` on a separate producer worker instead
+of `feed` and `finish`. Replay waits for queue space and finishes automatically.
+
+## Checks
+
+```sh
+./gradlew ktlintCheck :two-pass-dictation:assembleRelease :two-pass-dictation:testDebugUnitTest :two-pass-dictation:lintDebug
+cargo fmt --manifest-path native/Cargo.toml --check
+cargo clippy --manifest-path native/Cargo.toml --locked --all-targets -- -D warnings
+```
+
+Use `./gradlew ktlintFormat` for formatting. Tests exercise actual host JNI,
+recording files and Android contracts via Robolectric, not device microphone
+quality or service availability. Verify those on target hardware.
+
+The unmodified Gradle 9.9.4 wrapper is Apache-2.0 (script headers and
+`META-INF/LICENSE` in the wrapper JAR). Verify its JAR against the
+[official checksum](https://services.gradle.org/distributions/gradle-9.9.4-wrapper.jar.sha256).
+The distribution checksum is pinned in `gradle/wrapper/gradle-wrapper.properties`.

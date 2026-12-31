@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo 'Package a clean checkout, including tracked documentation.' >&2
+  exit 1
+fi
+version=$(cargo metadata --no-deps --locked --format-version=1 | jq -er '.packages[0].version')
+base="two-pass-dictation-$version"
+for file in web/Cargo.toml android/native/Cargo.toml; do
+  grep -Fxq "version = \"$version\"" "$file"
+done
+grep -Fq "versionName = \"$version\"" android/app/build.gradle.kts
+grep -Fq "## $version " CHANGELOG.md
+scripts/verify-wrapper.sh
+bun run test:browser
+scripts/site.sh
+(cd android && ./gradlew :two-pass-dictation:assembleRelease :two-pass-dictation:testDebugUnitTest)
+cargo package --locked
+
+stage=$(mktemp -d build/package.XXXXXXXX)
+trap 'rm -rf "$stage"' EXIT
+mkdir "$stage/out" "$stage/android"
+cp "target/package/$base.crate" "$stage/out/"
+cp -R build/site/notices "$stage/android/"
+cp android/README.md "$stage/android/"
+aar=two-pass-dictation-release.aar
+cp "android/two-pass-dictation/build/outputs/aar/$aar" "$stage/android/"
+cargo about generate --locked --offline -c about.toml -m android/native/Cargo.toml --format json > "$stage/about.json"
+jq -er -f scripts/notices.jq "$stage/about.json" > "$stage/android/notices/JNI.txt"
+# A standalone project AAR only, never a sample APK, speech engine, model or recording.
+unzip -Z1 "$stage/android/$aar" > "$stage/aar-files"
+grep -Fxq 'jni/arm64-v8a/libtwo_pass_dictation_jni.so' "$stage/aar-files"
+if grep -Eiv '^((jni|META-INF)/.*|classes\.jar|proguard\.txt|AndroidManifest\.xml|R\.txt)$' "$stage/aar-files" ||
+   grep -Ei '(sherpa|onnx|\.pcm$|\.wav$|\.apk$)' "$stage/aar-files"; then
+  echo 'Unexpected Android archive content' >&2
+  exit 1
+fi
+test "$(grep -c '\.so$' "$stage/aar-files")" -eq 1
+cp -R build/site "$stage/playground"
+(
+  cd "$stage"
+  for part in playground android; do
+    (cd "$part" && zip -qXr "../out/$base-$part.zip" .)
+    unzip -tq "out/$base-$part.zip"
+  done
+  cd out
+  shasum -a 256 "$base".crate "$base"-*.zip > SHA256SUMS
+  shasum -a 256 -c SHA256SUMS
+)
+rm -rf build/release
+mv "$stage/out" build/release
+printf 'Local release: %s\n' "build/release/$base"

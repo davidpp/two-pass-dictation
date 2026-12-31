@@ -1,0 +1,18 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: rust
+      glob: '*.{rs,toml,lock}'
+      run: bun run check:rust
+    - name: web
+      glob: '*.{ts,json,css,html,lock,yml,yaml}'
+      run: bun run typecheck && bun run lint && bun run format:check
+    - name: fallow
+      glob: '*.{ts,json,lock}'
+      run: bun run quality:full && bunx --no-install fallow audit --staged
+    - name: shell
+      glob: '*.sh'
+      run: shellcheck {staged_files}
+    - name: android
+      glob: '*.{kt,kts}'
+      run: cd android && ./gradlew ktlintCheck

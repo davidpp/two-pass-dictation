@@ -1,0 +1,27 @@
+name: Bug report
+description: A reproducible failure in the core, an adapter, or a sample
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional words or generated samples. Never attach real voice recordings, transcripts, tokens or unredacted logs. Report sensitive issues privately.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit, OS and architecture
+      placeholder: v0.1.0, Android 14, arm64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Smallest reproduction
+      description: Include the ordered preview, refinement and finish events for alignment issues. For capture issues, include the recognizer and when recording stopped.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened? What did you expect?
+      description: Include whether the problem affects displayed text, saved audio or both.
+    validations:
+      required: true

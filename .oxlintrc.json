@@ -1,0 +1,32 @@
+{
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "no-empty": "error",
+    "no-unsafe-finally": "error",
+    "no-async-promise-executor": "error",
+    "prefer-const": "error",
+    "no-param-reassign": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "disallowTypeAnnotations": false
+      }
+    ],
+    "typescript/consistent-type-exports": "error",
+    "unicorn/no-array-for-each": "warn",
+    "unicorn/no-thenable": "error"
+  }
+}

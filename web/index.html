@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
+    <title>Two-Pass Dictation · Transcript playground</title>
+    <style>
+      /* styles */
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg
+          aria-hidden="true"
+          width="36"
+          height="36"
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        >
+          <path d="M4 12v12m7-18v24m7-20v16m7-10v5m7-10v15" />
+          <path stroke="var(--ink)" d="M22 8l6-4" /></svg
+        ><span>Two-Pass Dictation</span>
+      </h1>
+      <a href="https://github.com/davidpp/two-pass-dictation">GitHub <span aria-hidden="true">↗</span></a>
+    </header>
+    <main>
+      <p id="error">Enable JavaScript and WebAssembly to run the demo.</p>
+      <div id="demo" hidden>
+        <div class="bar">
+          <label
+            >Fictional replay
+            <select id="example">
+              <option>Word correction</option>
+              <option>Missing language</option>
+              <option>Alignment recovery</option>
+              <option>Custom take</option>
+            </select>
+          </label>
+          <div class="steps">
+            <button id="back" aria-label="Previous snapshot">←</button>
+            <span id="count"></span>
+            <button id="next">Next <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <section tabindex="-1" aria-label="Transcript" aria-live="polite" aria-atomic="true">
+          <p id="text" dir="auto"></p>
+          <div id="ranges"></div>
+          <p id="note"></p>
+        </section>
+        <form autocomplete="off" spellcheck="false" autocorrect="off">
+          <h2>Try your own words</h2>
+          <p>Edit the full text so far, then apply each snapshot. Finish locks the refined text, even if empty.</p>
+          <div class="fields">
+            <label>Fast preview<textarea id="preview" dir="auto" rows="2" maxlength="512"></textarea></label>
+            <label>Refined text<textarea id="refined" dir="auto" rows="2" maxlength="512"></textarea></label>
+          </div>
+          <div class="actions">
+            <label><input type="checkbox" id="missing" /> Missing language</label>
+            <button type="button" id="clear">New take</button>
+            <button type="button" id="finish">Finish</button>
+            <button id="apply">Apply snapshot</button>
+          </div>
+        </form>
+      </div>
+    </main>
+    <footer>Rust + WebAssembly<span>Runs locally. No microphone, models or storage.</span></footer>
+    <script>
+      /* demo */
+    </script>
+  </body>
+</html>

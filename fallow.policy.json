@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/fallow/rule-pack-schema.json",
+  "version": 1,
+  "name": "dictation",
+  "rules": [
+    {
+      "id": "local-playground",
+      "kind": "banned-effect",
+      "zones": ["playground"],
+      "effects": ["network", "storage", "shell", "database"],
+      "message": "The playground works offline: keep typed words in memory and bundle the Wasm module at build time."
+    }
+  ]
+}

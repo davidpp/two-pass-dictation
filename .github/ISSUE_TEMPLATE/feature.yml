@@ -1,0 +1,17 @@
+name: Feature or adapter
+description: Propose an integration or a change in behavior
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: What are you trying to build?
+      description: Use a fictional example. Do not attach personal recordings or transcripts.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What would a working solution look like?
+      description: Which platform, recognizer or callback is involved? Can this live in a host or adapter?
+    validations:
+      required: true

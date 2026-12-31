@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: 1.101.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify release identity
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$TAG" = "v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          git merge-base --is-ancestor HEAD origin/main
+      - name: Prepare Rust
+        run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt,clippy,rust-docs --target wasm32-unknown-unknown,aarch64-linux-android
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare the Android toolchain
+        run: |
+          scripts/verify-wrapper.sh
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006'
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: 2026.10.11
+          cache: false
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run audit
+      - run: bun run check:android
+      - run: bunx --no-install playwright install --with-deps chromium
+      - run: bun run release:local
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dictation-release
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.repository == 'davidpp/two-pass-dictation'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dictation-release
+          path: packages
+      - name: Verify packages
+        working-directory: packages
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            packages/*.crate
+            packages/*.zip
+            packages/SHA256SUMS
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Two-Pass Dictation $TAG" \
+            --notes "Merge live and refined speech transcripts without timestamps. [Guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) · [Try the playground](https://davidpp.github.io/two-pass-dictation/)
+
+          Download the Rust source crate, the Android arm64 library (AAR + notices), or the offline playground (unzip and open index.html). No model weights, sample recordings, speech engine or APK are bundled. See SECURITY.md for provenance verification." \
+            packages/*.zip packages/*.crate packages/SHA256SUMS

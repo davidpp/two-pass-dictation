@@ -1,0 +1,18 @@
+[package]
+name = "two-pass-dictation-web"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+two-pass-dictation = { path = ".." }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

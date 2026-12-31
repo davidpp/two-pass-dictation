@@ -1,0 +1,11 @@
+[package]
+name = "two-pass-dictation"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Reconcile live speech previews with revised transcripts and schedule bounded PCM decoding"
+license = "MIT"
+repository = "https://github.com/davidpp/two-pass-dictation"
+keywords = ["speech", "dictation", "transcription", "asr"]
+categories = ["multimedia::audio", "text-processing"]
+include = ["/src/**/*.rs", "/tests/**/*.rs", "/examples/**/*.rs", "/README.md", "/LICENSE"]

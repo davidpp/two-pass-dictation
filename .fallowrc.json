@@ -1,0 +1,59 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "entry": ["web/demo.ts", "web/style.css"],
+  "supportEntry": ["web/build.ts", "web/browser.ts"],
+  "ignoreBinaries": ["cargo", "shellcheck", "rustup"],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "playground",
+        "patterns": ["web/demo.ts"]
+      },
+      {
+        "name": "tooling",
+        "patterns": ["web/build.ts", "web/browser.ts"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "playground",
+        "allow": []
+      }
+    ]
+  },
+  "rules": {
+    "private-type-leaks": "warn",
+    "deprecated-exports-in-use": "warn",
+    "unused-protected-class-members": "warn",
+    "namespace-escapes": "warn",
+    "test-only-exports": "warn",
+    "low-signal-tests": "warn",
+    "constant-parameters": "warn",
+    "thin-wrapper": "warn",
+    "diverged-clone-sibling": "warn",
+    "added-dependency": "warn",
+    "require-suppression-reason": "error",
+    "unused-dev-dependencies": "error",
+    "unused-namespace-members": "error",
+    "unlisted-binaries": "error",
+    "policy-violation": "error",
+    "introduced-clone-group": "warn"
+  },
+  "health": {
+    "maxFileLines": 600
+  },
+  "duplicates": {
+    "near": true,
+    "tests": {
+      "minTokens": 120,
+      "minLines": 10
+    },
+    "ignoreDefaults": false
+  },
+  "audit": {
+    "worsened": "error",
+    "failOnWeakening": ["threshold-lowered", "security-check-removed"]
+  },
+  "failOnParseError": true,
+  "rulePacks": ["./fallow.policy.json"]
+}

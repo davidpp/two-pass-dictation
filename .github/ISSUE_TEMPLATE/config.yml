@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability or privacy issue privately
+    url: https://github.com/davidpp/two-pass-dictation/security/advisories/new
+    about: Do not share personal recordings, transcripts, device identifiers or credentials.

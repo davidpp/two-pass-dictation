@@ -1,0 +1,17 @@
+[package]
+name = "two-pass-dictation-jni"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21.1"
+two-pass-dictation = { path = "../.." }
+
+[profile.release]
+strip = "debuginfo"

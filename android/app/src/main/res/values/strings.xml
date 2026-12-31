@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Two-Pass Dictation</string>
+    <string name="record">Record</string>
+    <string name="finishing">Finishing…</string>
+    <string name="permission_granted">Microphone enabled · Tap Record to start</string>
+    <string name="permission_denied">Allow microphone access in Settings to record</string>
+    <string name="no_picker">No document picker available</string>
+    <string name="stop_playback">Stop playback</string>
+</resources>
