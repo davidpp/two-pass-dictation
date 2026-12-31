@@ -28,6 +28,18 @@ The library estimates how much of the preview the refinement covers, keeps the u
 
 If the preview disappears or the two passes disagree too much, display the refinement alone. When a useful preview returns, alignment resumes. A fallback is not treated as a screen full of corrections.
 
+## Using Kotlin on Android?
+
+[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.1.0/two-pass-dictation-0.1.0-android.zip) for Android 13+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
+
+```kotlin
+dependencies {
+    implementation(files("libs/two-pass-dictation-release.aar"))
+}
+```
+
+[Reconcile text](android/README.md#reconcile-text) without permissions, plug a Kotlin decoder into `Pass`, or opt into microphone capture and recovery. See the [standalone Kotlin app](android/consumer/) for a synthetic, model-free example.
+
 ## Try it in Rust
 
 Rust 1.88 or newer. No audio hardware, API keys or model files required.

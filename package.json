@@ -18,7 +18,7 @@
     "check:rust": "scripts/rust.sh check && bun run test",
     "check:web": "bun run typecheck && bun run lint && bun run format:check && bun run quality && bun run build",
     "check": "bun run check:rust && bun run check:web && shellcheck scripts/*.sh android/nano/*.sh",
-    "check:android": "scripts/verify-wrapper.sh && cd android && ./gradlew ktlintCheck :two-pass-dictation:assembleRelease :two-pass-dictation:testDebugUnitTest :two-pass-dictation:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug",
+    "check:android": "scripts/verify-wrapper.sh && cd android && ./gradlew ktlintCheck :two-pass-dictation:assembleRelease :two-pass-dictation:testDebugUnitTest :two-pass-dictation:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug && ../scripts/check-consumer.sh",
     "check:nano": "scripts/verify-wrapper.sh && android/nano/fetch-sherpa.sh && cd android && ./gradlew -PwithNano=true :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :nano:lintDebug",
     "audit": "scripts/audit.sh",
     "site": "bun run test:browser && scripts/site.sh",

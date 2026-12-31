@@ -37,6 +37,7 @@ if grep -Eiv '^((jni|META-INF)/.*|classes\.jar|proguard\.txt|AndroidManifest\.xm
   exit 1
 fi
 test "$(grep -c '\.so$' "$stage/aar-files")" -eq 1
+scripts/check-consumer.sh "$stage/android/$aar"
 cp -R build/site "$stage/playground"
 (
   cd "$stage"

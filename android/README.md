@@ -5,6 +5,41 @@ transcript and PCM worker via JNI, plus Kotlin adapters for Android's on-device
 recognizer and microphone. It includes no model, network client or storage
 service. You can use just the transcript API without microphone permission.
 
+## Use the prebuilt AAR
+
+[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.1.0/two-pass-dictation-0.1.0-android.zip) and
+[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.1.0/SECURITY.md#verify-a-release).
+No Git checkout, Rust toolchain, NDK, speech runtime or model download
+is needed. The AAR already contains the compiled arm64 Rust code.
+
+Copy `two-pass-dictation-release.aar` into your app module's `libs/` directory.
+Keep the notices with your distribution. In the module's `build.gradle.kts`:
+
+```kotlin
+android {
+    defaultConfig {
+        minSdk = 33
+        ndk.abiFilters.add("arm64-v8a")
+    }
+}
+
+dependencies {
+    implementation(files("libs/two-pass-dictation-release.aar"))
+}
+```
+
+Keep a higher minimum SDK if your app already has one. The ABI filter selects
+the devices this release supports; it doesn't compile native code. Use Kotlin
+2.2.10 or a compatible newer version. A local AAR has no dependency metadata:
+your app supplies the Kotlin standard library.
+
+Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.1.0/android/consumer).
+It uses a synthetic decoder, no permissions and no other project module. In
+the repository, copy the AAR to `consumer/libs/` and run
+`./gradlew -p consumer assembleDebug` from `android/`. Launch the resulting
+`consumer-debug.apk` on an arm64 device or emulator to check both JNI APIs
+after R8 shrinking. It should display **Passed** and a sentence with emoji.
+
 ## Build and consume
 
 From this directory, on macOS or x86-64 Linux with Java 17, Android SDK 36,
@@ -19,13 +54,9 @@ automatically. The result is `two-pass-dictation/build/outputs/aar/two-pass-dict
 including `libtwo_pass_dictation_jni.so` with 16 KiB segment alignment and scoped R8
 consumer rules. No separate native library load is needed.
 
-Within this build use `implementation(project(":two-pass-dictation"))`. For a separate
-Kotlin Android app, copy the AAR to the app module's `libs/` directory and add
-`implementation(files("libs/two-pass-dictation-release.aar"))`. Use Kotlin 2.2.10 or a
-compatible newer version, and package only the supported ABI. A local AAR
-doesn't provide dependency metadata: the app supplies the Kotlin standard
-library. The optional `:nano` module requires `-PwithNano=true`; it is not
-needed by `:two-pass-dictation`.
+Within this source build use `implementation(project(":two-pass-dictation"))`.
+The optional `:nano` module requires `-PwithNano=true`; it is not needed by
+`:two-pass-dictation`.
 
 ## Reconcile text
 

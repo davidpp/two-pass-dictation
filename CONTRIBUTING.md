@@ -43,9 +43,11 @@ bun run audit               # workflow, secrets, dependency and license checks
 For Android changes, install [the Android prerequisites](android/README.md#build-and-consume) and run:
 
 ```sh
-bun run check:android       # wrapper pins, ktlint, JNI, tests, lint and builds
+bun run check:android       # wrapper pins, ktlint, JNI, tests, lint and standalone AAR build
 bun run check:nano          # optional: downloads the pinned speech runtime, not weights
 ```
+
+The Android check also builds an isolated [Kotlin consumer](android/consumer/) with R8 and checks the APK for unexpected permissions, assets or native libraries. It does not run an emulator in CI. [Run the consumer](android/README.md#use-the-prebuilt-aar) on arm64 before publishing.
 
 Use `cd android && ./gradlew ktlintFormat` for Kotlin formatting after verifying the wrapper. The local unit tests exercise synthetic audio, a host JNI build and simulated Android services; they are **not** on-device ASR tests. For capture changes, also test a real or emulated arm64 device, denial of microphone permission, interruption, retry, export and deletion. State what was and wasn't exercised.
 
