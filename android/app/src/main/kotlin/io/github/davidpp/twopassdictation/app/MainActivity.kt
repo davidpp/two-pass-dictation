@@ -97,8 +97,18 @@ class MainActivity : Activity() {
         record.backgroundTintList = ColorStateList.valueOf(ACCENT)
         locale =
             controls.action("English") {
-                language = if (language == "en") "fr" else "en"
-                locale.text = if (language == "en") "English" else "French"
+                language =
+                    when (language) {
+                        "en" -> "fr"
+                        "fr" -> if (decoder != null) "auto" else "en"
+                        else -> "en"
+                    }
+                locale.text =
+                    when (language) {
+                        "fr" -> "French"
+                        "auto" -> "Auto"
+                        else -> "English"
+                    }
             }
         cancel = controls.action("Discard") { stop(delete = true) }
         cancel.visibility = View.GONE

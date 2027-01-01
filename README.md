@@ -42,7 +42,7 @@ If the preview disappears or the two passes disagree too much, display the refin
 
 ## Using Kotlin on Android?
 
-[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.3.0/two-pass-dictation-0.3.0-android.zip) for Android 12+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
+[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.4.0/two-pass-dictation-0.4.0-android.zip) for Android 12+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
 
 ```kotlin
 dependencies {
@@ -67,7 +67,7 @@ To use the library in your own project:
 
 ```toml
 [dependencies]
-two-pass-dictation = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.3.0" }
+two-pass-dictation = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.4.0" }
 ```
 
 ```rust
@@ -112,6 +112,30 @@ Use `Transcript` alone. Give each take its own instance. Whenever either pass ch
 - Report preview failure with `Preview::Unavailable`. A language mismatch is a host signal; the core does not detect languages.
 - The first finished update locks the trimmed refinement, **even if it is empty**. Never turn a failed decode into a successful empty final.
 - If your app sends messages, send the revision the user saw. Never silently substitute a later result after submission.
+
+### What if only one recognizer handles the spoken language?
+
+Use [`LanguageSignals` and `LanguageSupport`](src/language.rs) without changing
+your decoder or `Transcript` API. Supply current, trusted language tags from
+either recognizer, both or neither. The refinement detection takes priority,
+then preview detection, then an explicit user choice. Don't pass a device
+default or a model's "auto" prompt as a detection.
+
+Query support **independently for each pass** with `signals.support(lookup)`.
+The host decides which locales and scripts are interchangeable. Unknown
+support (including no known language) leaves that engine eligible. A missing
+pack and an unsupported language are separate reasons to skip it.
+
+| Eligible preview | Eligible refinement | What to display |
+| --- | --- | --- |
+| Yes | Yes | Reconcile both snapshots as usual |
+| No | Yes | Only refinement; use `Preview::Unavailable` with the preview issue |
+| Yes | No | Preview only; only a trusted preview final can finish |
+| No | No | Report recognition unavailable, not an empty final |
+
+Re-evaluate when evidence changes. A host can suppress a snapshot and recover
+later, or close a recognizer for the take. Neither choice stops capture.
+See [Android language handling](android/README.md#language-handling) for a live adapter.
 
 ### Have a batch decoder instead?
 

@@ -172,6 +172,129 @@ class PhoneSpeechTest {
         check(issues == listOf(LanguageIssue.Mismatch, LanguageIssue.Recovered))
     }
 
+    private val issues = mutableListOf<LanguageIssue>()
+
+    private val detected = mutableListOf<String>()
+
+    private fun adaptive(): LanguageAwareSpeech {
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        val speech =
+            checkNotNull(
+                adaptivePhoneSpeech(RuntimeEnvironment.getApplication(), onDetectedLanguage = { detected.add(it) }) { issues.add(it) },
+            )
+        speech.start {
+            heard.add(
+                when (it) {
+                    is Heard.Partial -> it.text
+                    is Heard.Final -> "final: ${it.text}"
+                    Heard.Failed -> "failed"
+                },
+            )
+        }
+        return speech
+    }
+
+    private fun RecognitionListener.detect(
+        tag: String,
+        confidence: Int = SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT,
+    ) = onLanguageDetection(
+        Bundle().apply {
+            putString(SpeechRecognizer.DETECTED_LANGUAGE, tag)
+            putInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL, confidence)
+        },
+    )
+
+    @Test
+    @Config(sdk = [33, 35])
+    fun backendDetectionBeforeStartupCanRetireOnlyThePreview() {
+        val speech = adaptive()
+        speech.refinementLanguage("fr-CA")
+        installed("en-US")
+        check(issues.isEmpty())
+        val service = speech as RecognitionListener
+        service.onPartialResults(words("Un café and"))
+        installed("en-US")
+        check(issues == listOf(LanguageIssue.NotInstalled))
+        speech.write(shortArrayOf(321), 1)
+        speech.finish()
+        speech.refinementLanguage("en")
+        service.onPartialResults(words("late"))
+        service.onResults(words("late"))
+        check(heard == listOf("Un café and", "failed"))
+    }
+
+    @Test fun androidOnlyDetectionNeedsConfidenceAndCanRecoverBeforeSupportArrives() {
+        val speech = adaptive()
+        installed("en-US")
+        val service = speech as RecognitionListener
+        service.detect("fr", SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_NOT_CONFIDENT)
+        service.detect("und")
+        check(issues.isEmpty() && detected.isEmpty())
+        service.detect("fr-CA")
+        check(issues == listOf(LanguageIssue.Mismatch))
+        service.detect("en-GB")
+        installed("en-US") // stale negative answer for French
+        service.onPartialResults(words("back"))
+        check(issues == listOf(LanguageIssue.Mismatch, LanguageIssue.Recovered))
+        check(heard == listOf("back"))
+        check(detected == listOf("fr-CA", "en-GB"))
+        service.detect("fr")
+        recognizer().triggerSupportError(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED)
+        shadowOf(Looper.getMainLooper()).idle()
+        check(issues.takeLast(2) == listOf(LanguageIssue.Mismatch, LanguageIssue.Unsupported))
+        check(heard.last() == "failed")
+    }
+
+    @Test fun uncertainSupportOrAnInstalledVariantCannotDisableThePreview() {
+        val speech = adaptive()
+        installed("en-US")
+        speech.refinementLanguage("fr-CA")
+        installed("fr-FR")
+        speech.refinementLanguage("de")
+        installed()
+        speech.refinementLanguage("ja")
+        recognizer().triggerSupportError(SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT)
+        shadowOf(Looper.getMainLooper()).idle()
+        speech.finish()
+        (speech as RecognitionListener).onResults(words("🚀 café"))
+        check(issues.isEmpty() && heard == listOf("final: 🚀 café"))
+    }
+
+    @Test fun currentBackendDetectionWinsAndWithdrawalRestoresDeviceEvidence() {
+        val speech = adaptive()
+        installed("en-US")
+        speech.refinementLanguage("en")
+        (speech as RecognitionListener).detect("fr-CA")
+        check(issues.isEmpty() && detected == listOf("fr-CA"))
+        speech.refinementLanguage(null)
+        check(issues == listOf(LanguageIssue.Mismatch))
+        recognizer().triggerSupportResult(RecognitionSupport.Builder().setPendingOnDeviceLanguages(listOf("fr-FR")).build())
+        shadowOf(Looper.getMainLooper()).idle()
+        check(issues.last() == LanguageIssue.NotInstalled && heard == listOf("failed"))
+    }
+
+    @Test fun cancelledProbeAndInvalidTagsCannotFailThePreview() {
+        val speech = adaptive()
+        installed("en-CA")
+        speech.refinementLanguage("fr")
+        speech.refinementLanguage(null)
+        for (invalid in listOf("auto", "und", "", "fr-!", "en-US")) speech.refinementLanguage(invalid)
+        installed("en-CA")
+        check(issues.isEmpty() && heard.isEmpty())
+        speech.refinementLanguage("ja")
+        speech.close()
+        installed("en-CA")
+        check(issues.isEmpty() && heard.isEmpty())
+    }
+
+    @Test fun downloadableIsNotInstalledEvenWithAnEmptyInventory() {
+        adaptive()
+        recognizer().triggerSupportResult(RecognitionSupport.Builder().setSupportedOnDeviceLanguages(listOf("en-GB")).build())
+        shadowOf(Looper.getMainLooper()).idle()
+        check(issues == listOf(LanguageIssue.NotInstalled) && heard == listOf("failed"))
+        check(recognizer().lastRecognizerIntent == null)
+    }
+
     @Test fun theRecognizerHearsTheSameSamplesUntilTheRecordingEnds() {
         val speech = open()
         speech.write(shortArrayOf(1, -2, 99), 2) // Before the recognizer is ready.

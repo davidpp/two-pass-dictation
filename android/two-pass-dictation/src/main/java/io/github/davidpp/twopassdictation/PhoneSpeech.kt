@@ -25,7 +25,7 @@ private const val BACKLOG = 3_000
 private const val FINAL_TIMEOUT_MS = 15_000L
 private val END = ByteArray(0)
 
-/** Optional diagnostics for a caller requesting a specific preview language. */
+/** Advisory mismatch/recovery, or a terminal missing/unsupported language. */
 enum class LanguageIssue { NotInstalled, Unsupported, Mismatch, Recovered }
 
 /** Null when this phone can't recognize piped audio locally. Never the default, possibly remote, recognizer. */
@@ -35,7 +35,27 @@ fun phoneSpeech(
     onLanguageIssue: ((LanguageIssue) -> Unit)? = null,
 ): Speech? =
     if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-        PhoneSpeech(context, language, onLanguageIssue)
+        PhoneSpeech(context, language, onLanguageIssue, adaptive = false, onDetectedLanguage = null)
+    } else {
+        null
+    }
+
+/**
+ * Like [phoneSpeech], but also check the detected language against this service.
+ * Use with a second pass. A confirmed missing/unsupported language stops only
+ * this preview with the corresponding issue and [Heard.Failed]. Otherwise the
+ * existing Android mismatch/recovery callbacks remain advisory. [onDetectedLanguage]
+ * receives confident device detections on main, even when a refinement tag
+ * takes precedence. It need not be supplied and some services never report tags.
+ */
+fun adaptivePhoneSpeech(
+    context: Context,
+    language: String? = null,
+    onDetectedLanguage: ((String) -> Unit)? = null,
+    onLanguageIssue: (LanguageIssue) -> Unit,
+): LanguageAwareSpeech? =
+    if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+        PhoneSpeech(context, language, onLanguageIssue, adaptive = true, onDetectedLanguage = onDetectedLanguage)
     } else {
         null
     }
@@ -56,7 +76,9 @@ private class PhoneSpeech(
     private val context: Context,
     private val language: String?,
     private val onLanguageIssue: ((LanguageIssue) -> Unit)?,
-) : Speech,
+    private val adaptive: Boolean,
+    private val onDetectedLanguage: ((String) -> Unit)?,
+) : LanguageAwareSpeech,
     RecognitionListener {
     private val main = Handler(Looper.getMainLooper())
     private val timeout = Runnable { tell(Heard.Failed) }
@@ -64,6 +86,10 @@ private class PhoneSpeech(
     private val phrases = mutableListOf<String>()
     private var phrase = ""
     private var mismatched = false
+    private var listening: String? = null
+    private var signals = LanguageSignals()
+    private var checkedTag: String? = null
+    private var probe = 0
 
     @Volatile private var finished = false
     private var hear: ((Heard) -> Unit)? = null
@@ -103,15 +129,39 @@ private class PhoneSpeech(
             object : RecognitionSupportCallback {
                 override fun onSupportResult(support: RecognitionSupport) {
                     val installed = support.installedOnDeviceLanguages
-                    val supported = if (installed.isEmpty()) first else installedLanguage(locales, installed)
-                    if (supported == null) failLanguage(LanguageIssue.NotInstalled) else listen(supported)
+                    val supported = installedLanguage(locales, installed)
+                    when {
+                        supported != null -> listen(supported)
+                        support.availability(first).canTry -> listen(first)
+                        else -> failLanguage(LanguageIssue.NotInstalled)
+                    }
                 }
 
                 // Not every service can answer. Listening reports a missing language too.
-                override fun onError(error: Int) = listen(first)
+                override fun onError(error: Int) {
+                    val issue = languageError(error)
+                    if (issue == null) listen(first) else failLanguage(issue)
+                }
             },
         )
     }
+
+    private fun RecognitionSupport.availability(tag: String): LanguageSupport {
+        val wanted = listOf(Locale.forLanguageTag(tag))
+        return when {
+            installedLanguage(wanted, installedOnDeviceLanguages) != null -> LanguageSupport.Available
+            installedOnDeviceLanguages.any { languageTag(it) != null } -> LanguageSupport.NotInstalled
+            installedLanguage(wanted, pendingOnDeviceLanguages + supportedOnDeviceLanguages) != null -> LanguageSupport.NotInstalled
+            else -> LanguageSupport.Unknown
+        }
+    }
+
+    private fun languageError(error: Int): LanguageIssue? =
+        when (error) {
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> LanguageIssue.NotInstalled
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> LanguageIssue.Unsupported
+            else -> null
+        }
 
     private fun request(language: String) =
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -139,6 +189,8 @@ private class PhoneSpeech(
                     .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE),
             )
         }.onFailure { tell(Heard.Failed) }
+        listening = language
+        checkLanguage()
     }
 
     override fun write(
@@ -259,24 +311,65 @@ private class PhoneSpeech(
 
     override fun onLanguageDetection(results: Bundle) {
         if (Build.VERSION.SDK_INT < 34) return
-        val expected = language ?: return
+        if (!adaptive && language == null) return
         if (onLanguageIssue == null || hear == null) return
         val confidence = results.getInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL)
         if (confidence < SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT) return
-        val tag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE) ?: return
-        val detected = Locale.forLanguageTag(tag).language
-        // A language guess is not a terminal event. Keep the pipe alive for
-        // the next word, even while the host prefers the other transcript.
-        if (detected.isBlank()) return
-        val different = detected != Locale.forLanguageTag(expected).language
-        if (different == mismatched) return
-        mismatched = different
-        onLanguageIssue.invoke(if (different) LanguageIssue.Mismatch else LanguageIssue.Recovered)
+        val tag = languageTag(results.getString(SpeechRecognizer.DETECTED_LANGUAGE)) ?: return
+        signals = signals.copy(preview = tag)
+        onDetectedLanguage?.invoke(tag)
+        checkLanguage()
+    }
+
+    override fun refinementLanguage(tag: String?) {
+        check(main.looper.isCurrentThread)
+        if (!adaptive || hear == null) return
+        val detected = if (tag == null) null else languageTag(tag) ?: return
+        signals = signals.copy(refinement = detected)
+        checkLanguage()
+    }
+
+    private fun checkLanguage() {
+        val local = recognizer ?: return
+        val active = listening ?: return
+        val tag = signals.language
+        val detected = tag?.let { Locale.forLanguageTag(it).language }
+        val different = detected != null && detected != Locale.forLanguageTag(active).language
+        // Preserve Android's existing advisory mismatch. A backend tag alone
+        // isn't proof that the local engine can't handle that language.
+        val mismatch = different && signals.preview?.let { Locale.forLanguageTag(it).language } == detected
+        if (mismatch != mismatched) {
+            mismatched = mismatch
+            onLanguageIssue?.invoke(if (mismatch) LanguageIssue.Mismatch else LanguageIssue.Recovered)
+        }
+        if (!adaptive || checkedTag == tag || hear == null || signals.language != tag) return
+        checkedTag = tag
+        val current = ++probe
+        if (!different) return
+
+        // Support is scoped to the request. An English query might list only
+        // English, so ask about French before treating its absence as evidence.
+        val callback =
+            object : RecognitionSupportCallback {
+                override fun onSupportResult(support: RecognitionSupport) {
+                    if (!support.availability(tag).canTry) {
+                        onError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                    }
+                }
+
+                override fun onError(error: Int) {
+                    if (probe == current && recognizer === local) languageError(error)?.let(::failLanguage)
+                }
+            }
+        try {
+            local.checkRecognitionSupport(request(tag), context.mainExecutor, callback)
+        } catch (_: RuntimeException) {
+            // A service that can't answer has unknown support.
+        }
     }
 
     override fun onError(error: Int) {
-        if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) return failLanguage(LanguageIssue.NotInstalled)
-        if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) return failLanguage(LanguageIssue.Unsupported)
+        languageError(error)?.let { return failLanguage(it) }
         // Silence after the last phrase isn't a failure once the recording has ended.
         val quiet = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
         if (quiet) complete() else tell(Heard.Failed)

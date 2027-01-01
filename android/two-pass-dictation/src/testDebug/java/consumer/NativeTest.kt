@@ -1,5 +1,8 @@
 package consumer
 
+import io.github.davidpp.twopassdictation.DecodedWindow
+import io.github.davidpp.twopassdictation.LanguageSignals
+import io.github.davidpp.twopassdictation.LanguageSupport
 import io.github.davidpp.twopassdictation.Pass
 import io.github.davidpp.twopassdictation.Preview
 import io.github.davidpp.twopassdictation.PreviewIssue
@@ -41,6 +44,54 @@ class NativeTest {
         val recovered = take.update(preview, "Red", false)
         check(recovered.text == "Red dawn" && recovered.issue == null && recovered.corrected.isEmpty())
         check(take.update(preview, "", true).text.isEmpty())
+    }
+
+    @Test fun supportIsIndependentOfTheDetectorAndOtherPass() {
+        check(LanguageSignals().support { error("no language") } == LanguageSupport.Unknown)
+        val signals = LanguageSignals(requested = "it", preview = "es", refinement = "fr-CA")
+        check(signals.copy(refinement = "und").language == "es")
+        check(signals.copy(preview = null, refinement = null).language == "it")
+        for (local in LanguageSupport.entries) {
+            for (backend in LanguageSupport.entries) {
+                val fast =
+                    signals.support {
+                        check(it == "fr-CA")
+                        local
+                    }
+                val slow = signals.support { backend }
+                check(fast == local && slow == backend)
+                check(fast.canTry == (local == LanguageSupport.Unknown || local == LanguageSupport.Available))
+                check((fast.previewIssue == null) == fast.canTry)
+            }
+        }
+    }
+
+    @Test(timeout = 5000)
+    fun detectsChangesEvenWhenWindowTextDoesNotChange() {
+        val events = mutableListOf<String>()
+        val tags = listOf("en", "fr-CA", null).iterator()
+        val pass =
+            Pass.withLanguage({ DecodedWindow("🚀 café", tags.next()) }, { events.add("tag: $it") }) { text, final ->
+                events.add("$final: $text")
+            }
+        val pcm = ShortArray(32000) { 600 }
+        repeat(3) { pass.feed(pcm, pcm.size) }
+        pass.finish()
+        pass.run()
+        check(events == listOf("tag: en", "false: 🚀 café", "tag: fr-CA", "tag: null", "true: 🚀 café")) { events }
+    }
+
+    @Test(timeout = 5000)
+    fun cancelledDecoderCannotReportLateLanguage() {
+        lateinit var pass: Pass
+        pass =
+            Pass.withLanguage({
+                pass.close()
+                DecodedWindow("ignored", "fr")
+            }, { error("late language") }) { _, _ -> error("late revision") }
+        pass.feed(ShortArray(3200) { 500 }, 3200)
+        pass.finish()
+        pass.run()
     }
 
     @Test(timeout = 5000)

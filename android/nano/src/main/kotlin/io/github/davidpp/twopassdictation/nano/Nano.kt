@@ -115,7 +115,10 @@ class Nano(
         recognizer = OfflineRecognizer(config = OfflineRecognizerConfig(modelConfig = model))
     }
 
-    /** One utterance of signed 16-bit mono PCM at 16 kHz. */
+    /**
+     * One utterance of signed 16-bit mono PCM at 16 kHz. Set [language] to
+     * "auto" for multilingual transcription. Nano v2 returns text, not a detected tag.
+     */
     fun decode(
         samples: ShortArray,
         language: String = "en",

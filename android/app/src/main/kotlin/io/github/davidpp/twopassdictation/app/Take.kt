@@ -3,7 +3,9 @@ package io.github.davidpp.twopassdictation.app
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import io.github.davidpp.twopassdictation.DecodedWindow
 import io.github.davidpp.twopassdictation.Heard
+import io.github.davidpp.twopassdictation.LanguageAwareSpeech
 import io.github.davidpp.twopassdictation.LanguageIssue
 import io.github.davidpp.twopassdictation.MicFailure
 import io.github.davidpp.twopassdictation.Pass
@@ -14,6 +16,7 @@ import io.github.davidpp.twopassdictation.Recordings
 import io.github.davidpp.twopassdictation.Revision
 import io.github.davidpp.twopassdictation.Speech
 import io.github.davidpp.twopassdictation.Transcript
+import io.github.davidpp.twopassdictation.adaptivePhoneSpeech
 import io.github.davidpp.twopassdictation.phoneSpeech
 import java.io.File
 import java.util.concurrent.Executors
@@ -26,7 +29,7 @@ internal fun interface Decoder {
     fun use(
         directory: File,
         language: String,
-        consume: ((ShortArray) -> String) -> Unit,
+        consume: ((ShortArray) -> DecodedWindow) -> Unit,
     )
 }
 
@@ -110,9 +113,13 @@ internal class Take(
     private val pass =
         decoder?.let { engine ->
             // Pass.run() is synchronous: decode is invoked only inside engine.use.
-            lateinit var decode: (ShortArray) -> String
+            lateinit var decode: (ShortArray) -> DecodedWindow
             val worker =
-                Pass({ decode(it) }) { words, final ->
+                Pass.withLanguage({ decode(it) }, { tag ->
+                    main.post {
+                        if (!cancelled && !ended) (speech as? LanguageAwareSpeech)?.refinementLanguage(tag)
+                    }
+                }) { words, final ->
                     main.post {
                         if (!cancelled && !ended) {
                             text.refinement(words, final)
@@ -196,16 +203,21 @@ internal class Take(
 
     private fun startPreview() {
         try {
+            val report: (LanguageIssue) -> Unit = {
+                text.issue =
+                    when (it) {
+                        LanguageIssue.NotInstalled -> PreviewIssue.MissingLanguage
+                        LanguageIssue.Unsupported -> PreviewIssue.UnsupportedLanguage
+                        LanguageIssue.Mismatch -> PreviewIssue.LanguageMismatch
+                        LanguageIssue.Recovered -> null
+                    }
+                render()
+            }
             speech =
-                phoneSpeech(context, language) {
-                    text.issue =
-                        when (it) {
-                            LanguageIssue.NotInstalled -> PreviewIssue.MissingLanguage
-                            LanguageIssue.Unsupported -> PreviewIssue.UnsupportedLanguage
-                            LanguageIssue.Mismatch -> PreviewIssue.LanguageMismatch
-                            LanguageIssue.Recovered -> null
-                        }
-                    render()
+                if (decoder == null) {
+                    phoneSpeech(context, language, report)
+                } else {
+                    adaptivePhoneSpeech(context, language.takeUnless { it == "auto" }, onLanguageIssue = report)
                 }
             speech?.start(::heard) ?: heard(Heard.Failed)
         } catch (_: Exception) {

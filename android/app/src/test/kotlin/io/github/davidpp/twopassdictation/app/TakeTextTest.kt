@@ -54,6 +54,26 @@ class TakeTextTest {
         check(text.complete && text.finalText == "whole take")
     }
 
+    @Test fun retiringThePreviewRemovesItsTailAndCannotCreateAFinal() {
+        for (success in listOf(true, false)) {
+            val text = TakeText(hasModel = true)
+            text.heard(Heard.Partial("🚀 café and"))
+            text.refinement("🚀 Café", final = false)
+            text.issue = PreviewIssue.MissingLanguage
+            text.heard(Heard.Failed)
+            check(text.source == Preview.Unavailable(PreviewIssue.MissingLanguage))
+            check(!text.complete && text.finalText == null)
+            if (success) {
+                text.refinement("🚀 Café au lait.", final = true)
+                check(text.finalText == "🚀 Café au lait.")
+            } else {
+                text.modelFailed()
+                check(text.finalText == null && text.refined == "🚀 Café")
+            }
+            check(text.complete)
+        }
+    }
+
     @Test fun successfulSilenceIsNotFailure() {
         val plain = TakeText(hasModel = false)
         plain.heard(Heard.Final(""))

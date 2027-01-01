@@ -166,11 +166,20 @@ This copies only the three runtime files, not the upstream test audio.
 `run-as` requires a debuggable build. Uninstall removes both weights and
 private recordings.
 
-Record in English or French. The screen replaces cumulative text as the
+Choose English, French or (in the Nano build) **Auto**. Auto passes
+`"auto"` to Nano v2 and starts the phone preview in a preferred local
+language. [Nano detects speech without returning a language label](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#usage).
+Its adapter reports text only, not the prompt as a detection. An explicit
+language can work better for short clips. On Android 14+, a confident
+device detection can hide a mismatched preview; confirmed lack of local
+support stops that preview for this take. Without device detections, Auto
+cannot prevent every wrong-language preview. See [language handling](../android/README.md#language-handling).
+
+The screen replaces cumulative text as the
 preview and refinement change, underlining detected corrections. **Finish**
 drains the second pass. If the model is missing, slow or fails, capture can
 continue. Choose a recording → **Retry transcription** to run just Nano
-from disk in the original language, without the mic. **Cancel** leaves the
+from disk with the original language setting (including Auto), without the mic. **Cancel** leaves the
 original intact. A running native decode may take time to return after cancel.
 Low-memory devices can terminate the process; an incompatible model can also
 crash native code. Test on your target hardware. Review results: noise,

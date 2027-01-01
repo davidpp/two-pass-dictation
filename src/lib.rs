@@ -24,8 +24,10 @@
 
 mod combined;
 mod corrections;
+mod language;
 pub use combined::{Preview, PreviewIssue, Transcript};
 pub use corrections::{Correction, CorrectionTracker};
+pub use language::{LanguageSignals, LanguageSupport};
 
 /// Mono PCM samples per second expected by [`Dictation`].
 pub const RATE: usize = 16_000;

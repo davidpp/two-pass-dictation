@@ -7,15 +7,15 @@ service. You can use just the transcript API without microphone permission.
 
 ## Choose your integration level
 
-- [DictationSession](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/docs/session.md) connects a microphone to recognition, checks capture completeness and optionally keeps recoverable audio.
+- [DictationSession](https://github.com/davidpp/two-pass-dictation/blob/v0.4.0/docs/session.md) connects a microphone to recognition, checks capture completeness and optionally keeps recoverable audio.
 - `LiveSpeech` accepts frames from a host-owned capture pipeline. `Transcript` works with text alone.
-- [ModelStore](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/docs/android-models.md) is a [separate optional download](https://github.com/davidpp/two-pass-dictation/releases/download/v0.3.0/two-pass-dictation-0.3.0-model-store.zip). It does not require the transcription AAR or a specific decoder.
-- The [Nano adapter](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/docs/nano.md) is independently optional. Model downloads, runtime assets and application permissions remain explicit.
+- [ModelStore](https://github.com/davidpp/two-pass-dictation/blob/v0.4.0/docs/android-models.md) is a [separate optional download](https://github.com/davidpp/two-pass-dictation/releases/download/v0.4.0/two-pass-dictation-0.4.0-model-store.zip). It does not require the transcription AAR or a specific decoder.
+- The [Nano adapter](https://github.com/davidpp/two-pass-dictation/blob/v0.4.0/docs/nano.md) is independently optional. Model downloads, runtime assets and application permissions remain explicit.
 
 ## Use the prebuilt AAR
 
-[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.3.0/two-pass-dictation-0.3.0-android.zip) and
-[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/SECURITY.md#verify-a-release).
+[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.4.0/two-pass-dictation-0.4.0-android.zip) and
+[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.4.0/SECURITY.md#verify-a-release).
 No Git checkout, Rust toolchain, NDK, speech runtime or model download
 is needed. The AAR already contains the compiled arm64 Rust code.
 
@@ -40,7 +40,7 @@ the devices this release supports; it doesn't compile native code. Use Kotlin
 2.2.10 or a compatible newer version. A local AAR has no dependency metadata:
 your app supplies the Kotlin standard library.
 
-Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.3.0/android/consumer).
+Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.4.0/android/consumer).
 It uses a synthetic decoder, no permissions and no other project module. In
 the repository, copy the AAR to `consumer/libs/` and run
 `./gradlew -p consumer assembleDebug` from `android/`. Launch the resulting
@@ -148,9 +148,58 @@ fun listen(
    `refinementFailed` distinguishes a missing or broken decoder from a
    deliberately disabled second pass.
 
-For a model-free example with synthetic frames, see the [standalone consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.3.0/android/consumer).
+For a model-free example with synthetic frames, see the [standalone consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.4.0/android/consumer).
 Use the lower-level APIs below for independent passes, replay or custom
 worker scheduling.
+
+## Language handling
+
+For custom engines, `LanguageSignals(requested, preview, refinement)` accepts
+three optional BCP 47 tags. Use only confident spoken-language detections for
+the last two. Refinement wins, then preview, then an explicit request.
+`signals.support { tag -> ... }` queries one engine; call it separately for the
+other. Return `LanguageSupport.Available`, `NotInstalled`, `Unsupported` or
+`Unknown`. With no tag the lookup is skipped. `canTry` includes unknown;
+`previewIssue` maps a negative answer to a specific fallback. See the
+[decision table](../README.md#what-if-only-one-recognizer-handles-the-spoken-language).
+
+For a phone preview **with a second pass**, use `adaptivePhoneSpeech` in
+place of `phoneSpeech`. Omit the requested language to use the device's
+preferred installed locale. Android 14+ may supply confident detections;
+the optional `onDetectedLanguage` callback exposes those tags on main.
+A backend can supply detections even on Android 13. For example, given a
+synchronous `decodeWindow: (ShortArray) -> DecodedWindow` and main-thread
+handlers for the same take:
+
+```kotlin
+val main = Handler(Looper.getMainLooper())
+val local = adaptivePhoneSpeech(context, onLanguageIssue = ::onIssue)
+local?.start(::onHeard)
+val pass = Pass.withLanguage(
+    decode = decodeWindow,
+    detection = { tag -> main.post { local?.refinementLanguage(tag) } },
+    revision = { text, final -> main.post { onRevision(text, final) } },
+)
+```
+
+Return `DecodedWindow(text, detectedLanguage)` from each **window**.
+A null tag withdraws the previous backend detection. Detections arrive on
+the worker even when text is unchanged. Revisions remain cumulative. Keep
+callbacks ordered and ignore cancelled takes, as in [the example](app/src/main/kotlin/io/github/davidpp/twopassdictation/app/Take.kt).
+Text-only decoders can keep using `Pass(decode, revision)`.
+
+- A confident Android mismatch is advisory: hide the tail on `Mismatch`
+  and allow it again on `Recovered`. A backend tag alone doesn't establish
+  that the phone lacks support.
+- The adaptive adapter asks the on-device service about the detected language,
+  accepting regional variants. A missing pack or explicit unsupported result
+  reports `NotInstalled` or `Unsupported`, then `Heard.Failed`. Drop the
+  previous preview immediately. Only this preview closes, for the rest of
+  the take; keep feeding the other pass. If it also fails, do not finalize.
+- Empty inventories, inconclusive checks and stale answers do not disable
+  the recognizer. No language pack is downloaded and no service is switched.
+  If neither engine reports a tag, an automatic language change may go unnoticed.
+  Keep `phoneSpeech` for preview-only use or advisory-only recovery.
 
 ## Capture and decode
 

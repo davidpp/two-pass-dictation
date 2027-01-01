@@ -2,6 +2,12 @@
 
 Notable changes are listed here. During 0.x, incompatible API changes may be made in minor releases.
 
+## 0.4.0 — 2027-01-01
+
+- Optional language signals and per-engine support checks in Rust and Kotlin. Unknown capabilities don't disable recognition.
+- Android: `Pass.withLanguage` accepts window-level detections. `adaptivePhoneSpeech` can use them or confident Android detections to close a preview when local support is missing, without stopping capture or refinement.
+- The optional Nano example offers Auto alongside English and French. Nano v2 transcribes automatically but does not emit a language tag.
+
 ## 0.3.0 — 2027-01-01
 
 - Rust: added dependency-free correction tracking for cumulative recognition and combined transcripts. Stable identities let hosts preserve animation timing when words shift.

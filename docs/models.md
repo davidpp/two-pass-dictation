@@ -6,7 +6,7 @@ For Android, use the [optional model-store AAR](android-models.md). In a Rust pr
 
 ```toml
 [dependencies]
-two-pass-dictation-models = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.3.0" }
+two-pass-dictation-models = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.4.0" }
 ```
 
 ## Install from host-provided streams
