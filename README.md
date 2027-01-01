@@ -8,11 +8,11 @@
 
 Two-Pass Dictation reconciles a fast speech preview with a slower, revisable transcript. Bring your own recognizers. The Rust core has **zero dependencies** and needs neither word timestamps nor a particular model.
 
-[Try the playground](https://davidpp.github.io/two-pass-dictation/) · [Android guide](android/README.md) · [Desktop example](docs/desktop.md) · [Releases](https://github.com/davidpp/two-pass-dictation/releases)
+[Guide and live demo](https://davidpp.com/projects/two-pass-dictation) · [Playground](https://davidpp.github.io/two-pass-dictation/) · [Android guide](android/README.md) · [Desktop example](docs/desktop.md) · [Releases](https://github.com/davidpp/two-pass-dictation/releases)
 
-[![Transcript playground showing a correction](docs/playground.png)](https://davidpp.github.io/two-pass-dictation/)
+[![The fast pass heard “Meet at the calf near the park”. The accurate pass has reached “Meet at the café”. The merged text reads “Meet at the café near the park”, with “café” marked as corrected.](docs/two-pass.png)](https://davidpp.com/projects/two-pass-dictation)
 
-The playground runs the real Rust reconciliation code in WebAssembly. Use the fictional replays or enter your own snapshots. No microphone, model download or server inference.
+The live demo and the playground both run the real Rust reconciliation code in WebAssembly. Play a replay or type your own text. No microphone, model download or server inference.
 
 ## Choose only the pieces you need
 
