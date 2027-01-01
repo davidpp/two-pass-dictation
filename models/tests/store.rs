@@ -1,64 +1,10 @@
+mod common;
+
+use common::{FILES, MANIFEST, Scratch, fixture, install};
 use std::cell::Cell;
 use std::fs;
 use std::io::{self, Read};
-use std::path::PathBuf;
-use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use two_pass_dictation_models::{Error, Manifest, Model, ModelFile, Status};
-
-const FILES: &[ModelFile<'_>] = &[
-    ModelFile {
-        name: "seeds.dat",
-        size: 6,
-        sha256: "7957bdf8ea97bea330a7e03361617f09d58f59a9db836ecac295571e45a6314e",
-    },
-    ModelFile {
-        name: "flowers.dat",
-        size: 6,
-        sha256: "42E4669BE8EBB4702CF5E6748A4B29201330959A7D8B1502CE12735C92552A7E",
-    },
-];
-const MANIFEST: Manifest<'_> = Manifest {
-    revision: "spring-1.0",
-    files: FILES,
-};
-
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new() -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "model-store-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-
-    fn model(&self) -> Model<'static> {
-        Model::new(self.0.join("store"), MANIFEST).unwrap()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
-    }
-}
-
-fn fixture(name: &str) -> io::Result<&'static [u8]> {
-    match name {
-        "seeds.dat" => Ok(b"sprout"),
-        "flowers.dat" => Ok(b"bloom!"),
-        _ => panic!("unexpected filename"),
-    }
-}
-
-fn install(model: &Model<'_>) {
-    model.install(fixture, |_| {}, || false).unwrap();
-}
 
 #[test]
 fn invalid_manifests_never_touch_storage() {
@@ -373,31 +319,4 @@ fn symlinks_are_not_followed() {
     assert!(matches!(model.acquire(), Err(Error::UnsafePath)));
     model.remove().unwrap();
     assert_eq!(fs::read(sentinel).unwrap(), b"sprout");
-}
-
-#[test]
-fn lease_excludes_other_process() {
-    const CHILD: &str = "TEST_MODEL_LOCK_PATH";
-    if let Some(path) = std::env::var_os(CHILD) {
-        let file = fs::File::options()
-            .read(true)
-            .write(true)
-            .open(path)
-            .unwrap();
-        assert!(matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)));
-        return;
-    }
-
-    let tmp = Scratch::new();
-    let model = tmp.model();
-    install(&model);
-    let lease = model.acquire().unwrap();
-    let result = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "lease_excludes_other_process"])
-        .env(CHILD, lease.path().join(".lock"))
-        .output()
-        .unwrap();
-    assert!(result.status.success(), "{result:?}");
-    drop(lease);
-    model.remove().unwrap();
 }
