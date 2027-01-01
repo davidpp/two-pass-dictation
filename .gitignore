@@ -40,6 +40,17 @@ local.properties
 *.tar.gz
 *.zip
 models/
+!/android/model-store/src/**/twopassdictation/models/
+!/models/
+/models/*
+!/models/Cargo.toml
+!/models/Cargo.lock
+!/models/src/
+!/models/tests/
+/models/src/**/*
+/models/tests/**/*
+!/models/src/*.rs
+!/models/tests/*.rs
 recordings/
 *.log
 *.aar.*

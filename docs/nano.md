@@ -35,13 +35,20 @@ and release on a single worker. Supply your own synchronous decoder to
 
 ### Choose a model profile
 
-Both profiles use the same ONNX inputs, tokenizer and language options. The
-smaller one is a local conversion, **not** a separate release from Cohere.
+`Nano(dir)` looks for exactly one complete built-in profile. The first two
+profiles share file names but have different encoder **and** decoder sizes.
+Compact is a local conversion, not a separate Cohere release.
 
-| Profile | Encoder + decoder + tokens | How to obtain |
+| `NanoProfile` | Total storage | How to obtain |
 | --- | ---: | --- |
-| Upstream INT8 | 954,701,982 bytes | Extract the verified archive below |
-| Compact (experimental) | 466,168,894 bytes | Run the optional conversion on those files |
+| `UPSTREAM_INT8` | 954,701,982 bytes | Extract the verified archive below |
+| `COMPACT` (experimental) | 466,168,894 bytes | Run the optional conversion on those files |
+| `EXTERNAL_DATA` | 504,840,385 bytes | Supply a compatible [five-file export](https://huggingface.co/ttakplayer/cohere-transcribe-2.0-nano-onnx-q4/tree/96b3317938536ff0cc29e54d9cafbd65f877f2eb) |
+
+For `EXTERNAL_DATA`, keep `encoder.onnx`, `decoder.onnx`, `encoder.data`,
+`decoder.data` and `tokens.txt` together. ONNX Runtime opens the data files
+relative to the graphs; renaming just the data files breaks their references.
+The provisioning script below covers only the three-file profiles.
 
 The [converter](../android/nano/tools/compact.py) quantizes the remaining
 large FP32 weights (at least 1 MiB) to signed 8-bit values, using a separate
@@ -52,6 +59,57 @@ In a four-clip smoke comparison with the [upstream v2 reference](https://github.
 (ONNX Runtime 1.32 CPU, explicit language, verbatim), both English clips and
 one French clip matched exactly; the other French result differed. This
 is not an accuracy benchmark. Compare on your own test set before choosing.
+
+### Use a profile in your host
+
+On the inference worker, pass a profile to require that specific layout.
+Omit it to use auto-detection. `decode` takes mono PCM16 at 16 kHz and
+defaults to English. Let failures reach the session's error handler.
+
+```kotlin
+import io.github.davidpp.twopassdictation.nano.Nano
+import io.github.davidpp.twopassdictation.nano.NanoProfile
+import java.io.File
+
+fun transcribe(dir: File, samples: ShortArray): String =
+    Nano(dir, NanoProfile.EXTERNAL_DATA).use { model ->
+        model.decode(samples, language = "fr")
+    }
+```
+
+For another compatible export, declare the exact lengths from its trusted
+manifest. This example uses **synthetic** sizes. Omit both data entries for
+graphs with embedded weights.
+
+```kotlin
+import io.github.davidpp.twopassdictation.nano.NanoFile
+import io.github.davidpp.twopassdictation.nano.NanoProfile
+
+val custom = NanoProfile(
+    encoder = NanoFile("input.onnx", 11),
+    decoder = NanoFile("output.onnx", 12),
+    tokens = NanoFile("vocab.txt", 13),
+    encoderData = NanoFile("input.data", 14),
+    decoderData = NanoFile("output.data", 15),
+)
+```
+
+`custom.matches(dir)` checks the files without initializing native code.
+`NanoProfile.detect(dir, listOf(custom, NanoProfile.COMPACT))` returns
+the unique match or `null`. Pass the selected profile to `Nano(dir, profile)`;
+custom profiles are not registered globally. Constructors throw
+`IllegalArgumentException` if the requested set is incomplete or automatic
+selection is ambiguous. Extra files are ignored, not used to fill gaps.
+
+Use distinct, plain file names and positive byte counts. The adapter checks
+for readable regular files (not symlinks) and exact lengths, **not** hashes,
+graph compatibility or same-size substitutions. Verify each revision before
+use, keep it private and unchanged until `close()`, and use separate
+directories for upgrades. No model manager is required.
+
+After fetching the runtime, run `./gradlew -PwithNano=true :nano:testDebugUnitTest`
+from `android/` to test profile selection and recognizer configuration with
+synthetic files. These JVM tests don't load weights or exercise native ASR.
 
 ### Provision the debug app
 
@@ -72,7 +130,7 @@ tar -xjf "$model.tar.bz2"
 profile=upstream
 ```
 
-**Optional:** for the smaller profile, run this in the same shell. [uv](https://docs.astral.sh/uv/)
+**Optional:** for the compact profile, run this in the same shell. [uv](https://docs.astral.sh/uv/)
 can install Python 3.11 and the pinned conversion packages in isolation.
 The tool verifies both input and output hashes. Tested on macOS arm64.
 Do not install files if verification fails.
@@ -105,10 +163,8 @@ done < "$checks"
 ```
 
 This copies only the three runtime files, not the upstream test audio.
-`run-as` requires a debuggable build. Production hosts should provision and
-verify trusted files before exposing them to native code; file size checks in
-the adapter only catch missing or truncated files. Uninstall removes both
-weights and private recordings.
+`run-as` requires a debuggable build. Uninstall removes both weights and
+private recordings.
 
 Record in English or French. The screen replaces cumulative text as the
 preview and refinement change, underlining detected corrections. **Finish**

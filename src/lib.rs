@@ -1,7 +1,8 @@
 //! Turn cumulative speech recognition snapshots into one revisable transcript.
 //! Bring your own recognizers; Two-Pass Dictation does not capture or recognize speech.
 //!
-//! Use [`Transcript`] for text alone. Optionally, [`Dictation`] schedules a
+//! Use [`Transcript`] to combine two text streams and [`CorrectionTracker`]
+//! for stable highlights with one recognizer or two. [`Dictation`] schedules a
 //! synchronous decoder on PCM and produces cumulative refined snapshots.
 //!
 //! ```
@@ -22,7 +23,9 @@
 #![deny(missing_docs)]
 
 mod combined;
+mod corrections;
 pub use combined::{Preview, PreviewIssue, Transcript};
+pub use corrections::{Correction, CorrectionTracker};
 
 /// Mono PCM samples per second expected by [`Dictation`].
 pub const RATE: usize = 16_000;

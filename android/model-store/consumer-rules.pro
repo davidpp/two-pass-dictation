@@ -1,0 +1,2 @@
+-keep class io.github.davidpp.twopassdictation.models.ModelStore { native <methods>; }
+-keep class io.github.davidpp.twopassdictation.models.ModelStore$Callbacks { *; }

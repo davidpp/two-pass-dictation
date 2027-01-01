@@ -61,7 +61,7 @@ Use `cd android && ./gradlew ktlintFormat` for Kotlin formatting after verifying
 
 ## Maintainer release checklist
 
-1. Align the three Cargo manifests and lockfiles, Android sample version, README dependency, verification example and changelog. Review new dependencies, source permissions and [notices](docs/third-party.md).
-2. Run the checks above on a clean tree, then `bun run release:local`. Inspect `build/release/`. Only the Rust source crate, standalone library AAR with notices, offline playground with notices and SHA-256 manifest belong there.
+1. Align all Cargo manifests and lockfiles, Android sample version, README dependency, verification example and changelog. Review new dependencies, source permissions and [notices](docs/third-party.md).
+2. Run the checks above on a clean tree, then `bun run release:local`. Inspect `build/release/`. Only the Rust source crate, standalone library and optional model-store AARs with notices, offline playground with notices and SHA-256 manifest belong there.
 3. After CI succeeds on `main`, push an annotated `vX.Y.Z` tag for that commit. The [release workflow](.github/workflows/release.yml) rebuilds, attests and publishes GitHub release assets. A manual dispatch only builds. This does not upload to Cargo or Maven registries.
 4. [Verify](SECURITY.md#verify-a-release) the downloaded assets, check the playground and consume the tag from a clean project. Fix a published release with a new version rather than moving the tag.

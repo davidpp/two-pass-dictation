@@ -5,10 +5,17 @@ transcript and PCM worker via JNI, plus Kotlin adapters for Android's on-device
 recognizer and microphone. It includes no model, network client or storage
 service. You can use just the transcript API without microphone permission.
 
+## Choose your integration level
+
+- [DictationSession](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/docs/session.md) connects a microphone to recognition, checks capture completeness and optionally keeps recoverable audio.
+- `LiveSpeech` accepts frames from a host-owned capture pipeline. `Transcript` works with text alone.
+- [ModelStore](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/docs/android-models.md) is a [separate optional download](https://github.com/davidpp/two-pass-dictation/releases/download/v0.3.0/two-pass-dictation-0.3.0-model-store.zip). It does not require the transcription AAR or a specific decoder.
+- The [Nano adapter](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/docs/nano.md) is independently optional. Model downloads, runtime assets and application permissions remain explicit.
+
 ## Use the prebuilt AAR
 
-[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.2.0/two-pass-dictation-0.2.0-android.zip) and
-[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.2.0/SECURITY.md#verify-a-release).
+[Download the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.3.0/two-pass-dictation-0.3.0-android.zip) and
+[verify the release](https://github.com/davidpp/two-pass-dictation/blob/v0.3.0/SECURITY.md#verify-a-release).
 No Git checkout, Rust toolchain, NDK, speech runtime or model download
 is needed. The AAR already contains the compiled arm64 Rust code.
 
@@ -33,7 +40,7 @@ the devices this release supports; it doesn't compile native code. Use Kotlin
 2.2.10 or a compatible newer version. A local AAR has no dependency metadata:
 your app supplies the Kotlin standard library.
 
-Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.2.0/android/consumer).
+Jump to [reconcile text](#reconcile-text) or try the [standalone Kotlin consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.3.0/android/consumer).
 It uses a synthetic decoder, no permissions and no other project module. In
 the repository, copy the AAR to `consumer/libs/` and run
 `./gradlew -p consumer assembleDebug` from `android/`. Launch the resulting
@@ -141,7 +148,7 @@ fun listen(
    `refinementFailed` distinguishes a missing or broken decoder from a
    deliberately disabled second pass.
 
-For a model-free example with synthetic frames, see the [standalone consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.2.0/android/consumer).
+For a model-free example with synthetic frames, see the [standalone consumer](https://github.com/davidpp/two-pass-dictation/tree/v0.3.0/android/consumer).
 Use the lower-level APIs below for independent passes, replay or custom
 worker scheduling.
 

@@ -87,5 +87,5 @@ jobs:
             --title "Two-Pass Dictation $TAG" \
             --notes "Merge live and refined speech transcripts without timestamps. [Guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md) · [Changes](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) · [Try the playground](https://davidpp.github.io/two-pass-dictation/)
 
-          Download the Rust source crate, the Android arm64 library (AAR + notices), or the offline playground (unzip and open index.html). No model weights, sample recordings, speech engine or APK are bundled. See SECURITY.md for provenance verification." \
+          Download the Rust source crate, the Android arm64 library, the optional Android model store (separate AAR + notices), or the offline playground (unzip and open index.html). No model weights, sample recordings, speech engine or APK are bundled. See SECURITY.md for provenance verification." \
             packages/*.zip packages/*.crate packages/SHA256SUMS

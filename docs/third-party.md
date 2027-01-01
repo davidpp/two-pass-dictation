@@ -6,6 +6,7 @@ The project code is [MIT licensed](../LICENSE). This does not relicense third-pa
 
 - The Rust core has no Cargo dependencies. The WebAssembly module and Android native library link Rust standard library code. Their release archives include the Rust toolchain version, library copyright information and license texts in `notices/`.
 - The Android JNI bridge uses [jni-rs](https://github.com/jni-rs/jni-rs) and the dependencies pinned in [its lockfile](../android/native/Cargo.lock). The Android release ZIP includes `notices/JNI.txt`, generated from these dependencies. Preserve the notices when distributing the AAR. Kotlin, Android and the host app's own dependencies remain the host's responsibility.
+- The separate Android model-store ZIP includes its own JNI notices, generated from the [model binding lockfile](../android/model-native/Cargo.lock), including SHA-256 via RustCrypto. The Rust model store is optional and independent of the core.
 - [Gradle](https://github.com/gradle/gradle) wrapper 9.9.4 is included for building Android, under [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). The launcher scripts retain their headers; the wrapper JAR includes `META-INF/LICENSE`. [Check the wrapper](../scripts/verify-wrapper.sh) against [Gradle's checksums](https://gradle.org/release-checksums/) before use.
 - Bun, Fallow, Playwright and the other developer tools are used to build or verify the project, not required by consumers of the Rust crate. See [bun.lock](../bun.lock) and [mise.toml](../mise.toml).
 

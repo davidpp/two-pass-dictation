@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directories: ['/', '/web', '/android/native']
+    directories: ['/', '/web', '/android/native', '/android/model-native', '/models']
     schedule:
       interval: weekly
     cooldown:

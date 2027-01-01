@@ -14,6 +14,18 @@ Two-Pass Dictation reconciles a fast speech preview with a slower, revisable tra
 
 The playground runs the real Rust reconciliation code in WebAssembly. Use the fictional replays or enter your own snapshots. No microphone, model download or server inference.
 
+## Choose only the pieces you need
+
+| Goal | Component | Additional requirements |
+| --- | --- | --- |
+| Combine a preview and refinement | Rust core or Android AAR | No model or timestamps |
+| Animate corrections without restarting existing highlights | [CorrectionTracker](docs/corrections.md) | Dependency-free Rust; also works with a single recognizer |
+| Record, finalize and recover interrupted dictation | [DictationSession](docs/session.md) | Standard Android AAR; host supplies permission and recognizers |
+| Download and verify models, disable them or remove them safely | [Rust model store](docs/models.md) or [Android model store](docs/android-models.md) | Optional separate crate or AAR; host supplies transport |
+| Decode locally with a supported Nano profile | [Nano adapter](docs/nano.md) | Optional sherpa-onnx runtime and separately provisioned weights |
+
+The core has no dependencies on these adapters. A text-only Rust consumer does not link a model manager, and the standard Android library does not pull in a speech runtime or model assets.
+
 ## Why two passes?
 
 A fast recognizer may hear *calf* instead of *café*. A more accurate decoder may get it right, but still be several words behind.
@@ -30,7 +42,7 @@ If the preview disappears or the two passes disagree too much, display the refin
 
 ## Using Kotlin on Android?
 
-[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.2.0/two-pass-dictation-0.2.0-android.zip) for Android 12+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
+[Download just the Android ZIP](https://github.com/davidpp/two-pass-dictation/releases/download/v0.3.0/two-pass-dictation-0.3.0-android.zip) for Android 12+ arm64. It contains the prebuilt AAR, a guide and notices. **No Rust toolchain, NDK, model or other platform download is needed.** Copy the AAR into your app module's `libs/` directory:
 
 ```kotlin
 dependencies {
@@ -55,7 +67,7 @@ To use the library in your own project:
 
 ```toml
 [dependencies]
-two-pass-dictation = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.2.0" }
+two-pass-dictation = { git = "https://github.com/davidpp/two-pass-dictation.git", tag = "v0.3.0" }
 ```
 
 ```rust

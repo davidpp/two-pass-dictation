@@ -23,4 +23,6 @@ val sherpa = file("libs/sherpa-onnx-2.0.4.aar")
 check(sherpa.isFile) { "Run nano/fetch-sherpa.sh from android/ first. See docs/nano.md." }
 dependencies {
     compileOnly(files(sherpa))
+    testImplementation(files(sherpa))
+    testImplementation("junit:junit:4.13.2")
 }

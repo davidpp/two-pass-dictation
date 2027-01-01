@@ -2,6 +2,14 @@
 
 Notable changes are listed here. During 0.x, incompatible API changes may be made in minor releases.
 
+## 0.3.0 — 2027-01-01
+
+- Rust: added dependency-free correction tracking for cumulative recognition and combined transcripts. Stable identities let hosts preserve animation timing when words shift.
+- Android: added `DictationSession` for foreground capture, orderly finalization, cancellation, optional recording recovery and rejection of incomplete audio delivery. Existing lower-level APIs remain available.
+- Added an independent model-management crate and optional Android model-store AAR. Hosts supply trusted manifests and byte streams; the store verifies sizes and SHA-256, publishes verified files, supports cancellation and progress, and protects active decoders with scoped leases.
+- Android: separated the optional Nano adapter's model file profiles from decoder operation. No weights, recognition runtime or network transport are added to the default library.
+- Added integration guides, synthetic regression tests and release checks for the separate model-store artifact.
+
 ## 0.2.0 — 2026-12-31
 
 - Android: `LiveSpeech` joins a pluggable preview and a pluggable decoder into one stream of revisions, with per-take cancellation, bounded finalization and explicit result provenance. The host still owns capture, retention and submission.

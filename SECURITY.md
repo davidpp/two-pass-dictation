@@ -24,7 +24,7 @@ Download the release assets into an empty directory. The GitHub CLI can verify p
 
 ```sh
 repo=davidpp/two-pass-dictation
-gh release download v0.2.0 --repo "$repo"
+gh release download v0.3.0 --repo "$repo"
 gh attestation verify SHA256SUMS --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml"
 shasum -a 256 -c SHA256SUMS
 for file in *.crate *.zip; do

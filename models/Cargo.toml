@@ -1,0 +1,11 @@
+[package]
+name = "two-pass-dictation-models"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+description = "Optional verified model storage for host-provided byte streams"
+
+[dependencies]
+sha2 = { version = "0.11", default-features = false }
